@@ -737,7 +737,8 @@ class pwl(object):
 
     Please supply the abscissa values :math:`\\{x\\}_i` in the vector
     ``x``, the ordinate values :math:`\\{y\\}_i` in the vector ``y``,
-    separately.
+    separately. The waveform holds its first value before the first point
+    and, unless repeated, its last value after the final point.
 
 
     **Parameters:**
@@ -803,7 +804,7 @@ class pwl(object):
             self.repeat_time = 0
         self.td = td
         self._type = "V"
-        self._f = InterpolatedUnivariateSpline(self.x, self.y, k=1)
+        self._f = InterpolatedUnivariateSpline(self.x, self.y, k=1, ext=3)
 
     def __call__(self, time):
         """Evaluate the PWL function at the given time."""
@@ -827,14 +828,11 @@ class pwl(object):
         return time
 
     def __str__(self):
-        pwl_str = "type=pwl"
-        tv = " "
+        fields = ["type=pwl"]
         for x, y in zip(self.x, self.y):
-            tv += "%g %g "
-        pwl_str += tv
+            fields.extend(("%g" % x, "%g" % y))
         if self.td:
-            pwl_str += "td=%g " % self.td
+            fields.append("td=%g" % self.td)
         if self.repeat:
-            pwl_str = "RPT=%g " % self.repeat_time
-        return pwl_str[:-1]
-
+            fields.append("RPT=%g" % self.repeat_time)
+        return " ".join(fields)
