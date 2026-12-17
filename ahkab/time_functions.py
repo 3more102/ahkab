@@ -440,15 +440,16 @@ class pulse(object):
         """Evaluate the pulse function at the given time."""
         if time is None:
             time = 0
-        time = time - self.per * int(time / self.per)
         if time < self.td:
             return self.v1
-        elif time < self.td + self.tr:
-            return self.v1 + ((self.v2 - self.v1) / (self.tr)) * (time - self.td)
-        elif time < self.td + self.tr + self.pw:
+        # Apply the initial delay once, then measure phase from the first rise.
+        time = (time - self.td) % self.per
+        if time < self.tr:
+            return self.v1 + ((self.v2 - self.v1) / self.tr) * time
+        elif time < self.tr + self.pw:
             return self.v2
-        elif time < self.td + self.tr + self.pw + self.tf:
-            return self.v2 + ((self.v1 - self.v2) / (self.tf)) * (time - (self.td + self.tr + self.pw))
+        elif time < self.tr + self.pw + self.tf:
+            return self.v2 + ((self.v1 - self.v2) / self.tf) * (time - self.tr - self.pw)
         else:
             return self.v1
 
