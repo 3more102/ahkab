@@ -37,7 +37,7 @@ def test_sffm():
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(vo=von, va=van, fc=fcn,
                                                  mdi=mdin, fs=fsn,
                                                  td=tdn))))
-    t = np.linspace(0, 1e-3, 3e3)
+    t = np.linspace(0, 1e-3, 3000)
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
 
@@ -52,7 +52,7 @@ def test_am():
     f = time_functions.am(sa=san, fc=fcn, fm=fmn, oc=ocn, td=tdn)
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(sa=san, fc=fcn, fm=fmn,
                                                   oc=ocn, td=tdn))))
-    t = np.linspace(0, 20e-3, 3e3)
+    t = np.linspace(0, 20e-3, 3000)
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
 
@@ -70,7 +70,7 @@ def test_sin():
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(vo=von, va=van, freq=freqn,
                                                   td=tdn, theta=thetan,
                                                   phi=phin))))
-    t = np.linspace(0, 1e-3, 3e3)
+    t = np.linspace(0, 1e-3, 3000)
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
 
@@ -85,7 +85,7 @@ def test_exp():
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(v1=v1n, v2=v2n, td1=td1n,
                                                   tau1=tau1n, td2=td2n,
                                                   tau2=tau2n))))
-    t = np.linspace(0, 1e-3, 3e3)
+    t = np.linspace(0, 1e-3, 3000)
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
 
@@ -110,7 +110,7 @@ def test_pulse():
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(v1=v1n, v2=v2n, td=tdn,
                                                   tr=trn, pw=pwn, tf=tfn,
                                                   per=pern))))
-    t = np.linspace(0, 1e-3, 1e3)
+    t = np.linspace(0, 1e-3, 1000)
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
 
@@ -137,7 +137,7 @@ def test_pwl():
     FS = sympy.lambdify(time, sympy.N(F.subs(dict(v1=v1n, v2=v2n, td=tdn,
                                                   tr=trn, pw=pwn, tf=tfn,
                                                   per=pern))))
-    t = np.linspace(0, 1e-3, 1e3)
+    t = np.linspace(0, 1e-3, 1000)
     # first period
     for ti in t:
         assert np.allclose(f(ti), float(FS(ti)), rtol=1e-4)
@@ -146,6 +146,28 @@ def test_pwl():
         assert np.allclose(f(ti+1e-3), float(FS(ti)), rtol=1e-4)
     # check str() does not choke
     print(str(f))
+
+def test_pwl_holds_endpoints_after_applying_delay():
+    f = time_functions.pwl([1, 2], [3, 5], td=2)
+    assert np.allclose([f(t) for t in [None, 0, 2, 3, 3.5, 4, 10]],
+                       [3, 3, 3, 3, 4, 5, 5])
+
+
+def test_pwl_repeats_from_configured_point():
+    f = time_functions.pwl([1, 2, 3], [0, 4, 8],
+                           repeat=True, repeat_time=1.5, td=2)
+    assert np.allclose([f(t) for t in [2.5, 4, 5, 5.5, 6]],
+                       [0, 4, 8, 4, 6])
+
+
+def test_pwl_description_preserves_waveform_and_options():
+    assert str(time_functions.pwl([1, 2], [3, 5])) == "type=pwl 1 3 2 5"
+    assert str(time_functions.pwl([1, 2], [3, 5], td=2)) == \
+        "type=pwl 1 3 2 5 td=2"
+    f = time_functions.pwl([1, 2, 3], [0, 4, 8],
+                           repeat=True, repeat_time=1.5, td=2)
+    assert str(f) == "type=pwl 1 0 2 4 3 8 td=2 RPT=1.5"
+
 
 if __name__ == '__main__':
     test_sffm()
