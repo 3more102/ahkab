@@ -394,7 +394,10 @@ class vswitch_model:
         """Returns the source to output transconductance or d(I)/d(Vsn1-Vsn2)."""
         (vout, vin) = xxx_todo_changeme2
         self._update_status(vin, dev)
-        gm = self.A * self.SLOPE * (math.tanh(self.SLOPE * (self.V - vin)) ** 2 - 1) / (
-            self.A * math.tanh(self.SLOPE * (self.V - vin)) - self.B) ** 2
-        return gm + options.gmin
+        transition = math.tanh((vin - self.V) * self.SLOPE)
+        resistance = self.A * transition + self.B
+        dr_dvin = self.A * self.SLOPE * (1.0 - transition * transition)
+        # I = vout / R(vin). In particular, control excitation cannot
+        # induce a first-order output current at zero output bias.
+        return -vout * dr_dvin / (resistance * resistance)
 
