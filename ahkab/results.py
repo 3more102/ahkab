@@ -577,6 +577,9 @@ class ac_solution(solution, _mutable_data):
         self.sol_type = "AC"
         self.linearization_op = op
         self.stype = stype
+        # Each result file uses one phase convention, even if the caller
+        # changes the global option while using a result.
+        self._phase_in_deg = options.ac_phase_in_deg
         self.ostart, self.ostop, self.opoints = start, stop, points
 
         self.variables += ["f"]
@@ -618,7 +621,7 @@ class ac_solution(solution, _mutable_data):
         xsplit = np.zeros((x.shape[0]*2, 1))
         for i in range(x.shape[0]):
             xsplit[2*i, 0] = np.abs(x[i, 0])
-            xsplit[2*i+1, 0] = np.angle(x[i, 0], deg=options.ac_phase_in_deg)
+            xsplit[2*i+1, 0] = np.angle(x[i, 0], deg=self._phase_in_deg)
 
         data = np.concatenate((frequency, xsplit), axis=0)
         self._add_data(data)
@@ -628,6 +631,11 @@ class ac_solution(solution, _mutable_data):
 
     def get_xlabel(self):
         return self.variables[0]
+
+    def _phasor(self, amplitude, phase):
+        if self._phase_in_deg:
+            phase = np.deg2rad(phase)
+        return amplitude * np.exp(1j * phase)
 
     def asarray(self):
         """Return all data as a (possibly huge) python matrix."""
@@ -653,13 +661,11 @@ class ac_solution(solution, _mutable_data):
                     match_phase = ('arg(%s)' % var).upper()
                     ip = [h.upper() for h in headers].index(match_phase)
                     if cplx_data is None:
-                        cplx_data = np.array(data[i, :]*
-                                             np.exp(1j*data[ip,:]).reshape((1, -1)),
+                        cplx_data = np.array(self._phasor(data[i, :], data[ip, :]).reshape((1, -1)),
                                              dtype=np.complex_)
                     else:
                         cplx_data = np.vstack((cplx_data,
-                                               (data[i, :]*
-                                                np.exp(1j*data[ip, :])).reshape((1, -1))))
+                                               self._phasor(data[i, :], data[ip, :]).reshape((1, -1))))
         return cplx_data
 
     # Access as a dictionary BY VARIABLE NAME:
@@ -679,7 +685,7 @@ class ac_solution(solution, _mutable_data):
             # raise the correct exception
             raise KeyError(name)
         if len(headers) == 2:
-            data = data[0, :] * np.exp(1j*data[1, :])
+            data = self._phasor(data[0, :], data[1, :])
         else:
             data = data.reshape((-1,))
         return data
