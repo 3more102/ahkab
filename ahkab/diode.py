@@ -399,12 +399,24 @@ class diode_model(object):
         if dev.T != self.T:
             self.set_temperature(dev.T)
         v=ports_v[0]
-        gm = self.IS / (self.N * self.VT) *\
-            self._safe_exp(v / (self.N * self.VT)) +\
-            -self.IS/self.VT * (self._safe_exp(-(v+self.BV)/self.VT)) +\
-            self.ISR / (self.NR * self.VT) *\
-            self._safe_exp(v / (self.NR * self.VT))
-        
+        def exp_slope(arg):
+            # Differentiate the same exponential continuation as _get_i().
+            return np.exp(arg) if arg < 70 else 10.0
+
+        nvt = self.N * self.VT
+        forward_arg = v / nvt
+        forward = self.IS * (self._safe_exp(forward_arg) - 1)
+        forward_g = self.IS / nvt * exp_slope(forward_arg)
+        if not isinf(self.IKF) and self.IKF > 0 and forward > 0:
+            total = self.IKF + forward
+            forward_g *= sqrt(self.IKF / total) * (1 - 0.5 * forward / total)
+
+        nrvt = self.NR * self.VT
+        nbvvt = self.NBV * self.VT
+        gm = (forward_g +
+              self.ISR / nrvt * exp_slope(v / nrvt) +
+              self.IS / nbvvt * exp_slope(-(v + self.BV) / nbvvt))
+
         if self.RS != 0.0:
             gm = 1. / (self.RS + 1. / (gm + 1e-3*options.gmin))
         return dev.AREA * gm
