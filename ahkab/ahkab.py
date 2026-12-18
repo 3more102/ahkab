@@ -393,15 +393,13 @@ def new_ac(start, stop, points, x0='op', sweep_type='LOG', outfile=None, verbose
     **Parameters:**
 
     start : float
-        the start angular frequency, :math:`\omega _{start}`.
+        Positive start frequency in Hz.
 
     stop : float
-        the stop angular frequency, :math:`\omega _{stop}` (included in the
-        sweep).
+        Positive stop frequency in Hz, included in the sweep.
 
-    points : float
-        the number of points to be used the discretize the
-        `[start, stop]` interval.
+    points : int
+        Positive sample count. One sample requires equal start and stop.
 
     x0 : string or ndarray, optional
         The linearization point for the AC analysis. If set to 'op' (default),
