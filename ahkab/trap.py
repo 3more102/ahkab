@@ -152,13 +152,13 @@ def get_df(pv_array, suggested_step, predict=True):
     """
 
     # our method needs x(n) dx(n)/dt
-    if len(pv_array[0]) != 3:
+    if not len(pv_array) or len(pv_array[0]) != 3:
         raise ValueError('trap.get_df got a pv_array of wrong dimensions')
     if pv_array[0][1] is None or pv_array[0][2] is None:
         raise ValueError('trap.get_df got a pv_array that does not contain'
                          ' required values')
-    if predict and (len(pv_array) < 2 or pv_array[0][1] is None or
-        pv_array[1][1] is None or pv_array[2][1] is None):
+    if predict and (len(pv_array) < 3 or
+                    any(len(row) != 3 or row[1] is None for row in pv_array[:3])):
         raise ValueError('trap.get_df got predict=True but pv_array that does'
                          ' not contain the required values')
 
