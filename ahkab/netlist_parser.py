@@ -581,7 +581,13 @@ def parse_elem_vsource(line, circ):
             elif value == 'exp':
                 param_number = 6
             elif value == 'sin':
-                param_number = 5
+                param_number = 0
+                for term in line_elements[index + 1:index + 7]:
+                    if term.startswith('*') or term.split('=', 1)[0] in ('vdc', 'vac', 'idc', 'iac'):
+                        break
+                    param_number += 1
+                if not param_number:
+                    raise NetlistParseError("SIN needs offset, amplitude and frequency.")
             elif value == 'sffm':
                 param_number = 5
             elif value == 'am':
@@ -670,7 +676,13 @@ def parse_elem_isource(line, circ):
             elif value == 'exp':
                 param_number = 6
             elif value == 'sin':
-                param_number = 5
+                param_number = 0
+                for term in line_elements[index + 1:index + 7]:
+                    if term.startswith('*') or term.split('=', 1)[0] in ('vdc', 'vac', 'idc', 'iac'):
+                        break
+                    param_number += 1
+                if not param_number:
+                    raise NetlistParseError("SIN needs offset, amplitude and frequency.")
             elif value == 'sffm':
                 param_number = 5
             elif value == 'am':
