@@ -538,6 +538,17 @@ def parse_elem_inductor_coupling(line, circ, elements=[]):
     return [elem]
 
 
+def _sffm_parameter_count(tokens, start):
+    """Count arguments up to the optional TD without consuming source fields."""
+    count = 0
+    for token in tokens[start:start + len(time_fun_specs['sffm']['tokens'])]:
+        if token.startswith('*') or token.partition('=')[0] in (
+                'type', 'vdc', 'vac', 'idc', 'iac'):
+            break
+        count += 1
+    return count
+
+
 def parse_elem_vsource(line, circ):
     """Parses a voltage source from the line supplied, adds its nodes to the
     circuit instance and returns a list holding the element.
@@ -583,13 +594,13 @@ def parse_elem_vsource(line, circ):
             elif value == 'sin':
                 param_number = 5
             elif value == 'sffm':
-                param_number = 5
+                param_number = _sffm_parameter_count(line_elements, index + 1)
             elif value == 'am':
                 param_number = 5
             else:
                 raise NetlistParseError("parse_elem_vsource(): unknown signal" +
                                         "type %s" % value)
-            if param_number and function is None:
+            if (param_number or value == 'sffm') and function is None:
                 function = parse_time_function(value,
                                                line_elements[index + 1:
                                                              index + param_number
@@ -672,12 +683,12 @@ def parse_elem_isource(line, circ):
             elif value == 'sin':
                 param_number = 5
             elif value == 'sffm':
-                param_number = 5
+                param_number = _sffm_parameter_count(line_elements, index + 1)
             elif value == 'am':
                 param_number = 5
             else:
                 raise NetlistParseError("parse_elem_isource(): unknown signal type.")
-            if param_number and function is None:
+            if (param_number or value == 'sffm') and function is None:
                 function = parse_time_function(value,
                                                line_elements[index + 1:
                                                              index + param_number + 1],

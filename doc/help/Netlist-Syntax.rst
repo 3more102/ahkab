@@ -479,7 +479,7 @@ or
 
 ::
 
-    type=sffm vo=<float> v=<float> f=<float> md=<float> f=<float> +
+    type=sffm vo=<float> va=<float> fc=<float> mdi=<float> fs=<float> +
     [td=<float>]
 
 Mathematically, it is described by the equations:
