@@ -591,13 +591,20 @@ class exp(object):
             time = 0
         if time < self.td1:
             return self.v1
-        elif time < self.td2:
-            return self.v1 + (self.v2 - self.v1) * \
-                   (1 - math.exp(-1*(time - self.td1)/self.tau1))
+        rise = (self.td1 - time) / self.tau1
+        if time < self.td2:
+            return self.v1 - (self.v2 - self.v1) * math.expm1(rise)
+
+        # The two constant terms cancel after TD2. Factor out the
+        # larger exponential to retain small tails and near-zero crossings.
+        fall = (self.td2 - time) / self.tau2
+        if rise == fall:
+            return self.v1
+        if rise < fall:
+            pulse = -math.exp(fall) * math.expm1(rise - fall)
         else:
-            return self.v1 + (self.v2 - self.v1) * \
-                   (1 - math.exp(-1*(time - self.td1)/self.tau1)) + \
-                   (self.v1 - self.v2)*(1 - math.exp(-1*(time - self.td2)/self.tau2))
+            pulse = math.exp(rise) * math.expm1(fall - rise)
+        return self.v1 + (self.v2 - self.v1) * pulse
 
     def __str__(self):
         return "type=exp " + \
