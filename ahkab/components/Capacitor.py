@@ -14,6 +14,8 @@
 #
 # You should have received a copy of the GNU General Public License v2
 # along with ahkab.  If not, see <http://www.gnu.org/licenses/>.
+import math
+
 from .Component import Component
 class Capacitor(Component):
     """A capacitor.
@@ -79,7 +81,9 @@ class Capacitor(Component):
         """
         vn1n2 = float(ports_v[0][0])
         qn1n2 = float(ports_v[0][0] * self.value)
-        energy = float(.5 * ports_v[0][0] ** 2 * self.value)
+        energy = (.5 * vn1n2) * qn1n2
+        if not math.isfinite(qn1n2):
+            energy = float(.5 * ports_v[0][0] ** 2 * self.value)
         op_keys = ['Part ID', "V(n1-n2) [V]", "Q [C]", "E [J]"]
         op_info = [self.part_id.upper(), vn1n2, qn1n2, energy]
         return op_keys, op_info

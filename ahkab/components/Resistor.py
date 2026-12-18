@@ -14,6 +14,8 @@
 #
 # You should have received a copy of the GNU General Public License v2
 # along with ahkab.  If not, see <http://www.gnu.org/licenses/>.
+import math
+
 from .Component import Component
 class Resistor(Component):
     """A resistor.
@@ -86,7 +88,9 @@ class Resistor(Component):
         """
         vn1n2 = float(ports_v[0][0])
         in1n2 = float(ports_v[0][0]/self.value)
-        power = float(ports_v[0][0] ** 2 / self.value)
+        power = vn1n2 * in1n2
+        if not math.isfinite(in1n2):
+            power = float(ports_v[0][0] ** 2 / self.value)
         op_keys = ['Part ID', u"R [\u2126]", "V(n1,n2) [V]", "I(n1->n2) [A]", "P [W]"]
         op_info = [self.part_id.upper(), self.value, vn1n2, in1n2, power]
         return op_keys, op_info
