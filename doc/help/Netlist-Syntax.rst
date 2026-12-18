@@ -134,7 +134,8 @@ or
 
 -  ``<inductor1>`` and ``<inductor2>`` are the coupled inductors. They need to
    be specified before the coupling can be inserted.
--  ``value`` is the coupling factor, ``k``. It is a needs to be less than 1.
+-  ``value`` is the signed coupling factor, ``k``, in ``[-1, 1]``. The sign sets
+   the winding polarity. The line may end with an inline ``*`` comment.
 
 **Example:**
 

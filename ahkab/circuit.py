@@ -587,9 +587,10 @@ class Circuit(list):
             The part ID of the second inductor to be coupled.
         value : float
             The ``k`` value of the mutual coupling coefficient.
-            Its value must be greater than zero and lesser or equal to``1``
-            or instability ensues.
+            Its value must lie in ``[-1, 1]``; the sign sets the winding polarity.
         """
+        if not -1 <= value <= 1:
+            raise ValueError("Inductor coupling coefficient must lie in [-1, 1].")
         L1elem, L2elem = None, None
 
         for e in self:

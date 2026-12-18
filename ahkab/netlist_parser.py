@@ -498,8 +498,8 @@ def parse_elem_inductor_coupling(line, circ, elements=[]):
     elements_list : list
         A list containing a :class:`ahkab.components.InductorCoupling` element.
     """
-    line_elements = line.split()
-    if len(line_elements) < 4 or (len(line_elements) > 4 and not line_elements[5][0] == "*"):
+    line_elements = line.split("*", 1)[0].split()
+    if len(line_elements) != 4:
         raise NetlistParseError("parse_elem_inductor_coupling(): malformed line")
 
     part_id = line_elements[0]
@@ -513,6 +513,9 @@ def parse_elem_inductor_coupling(line, circ, elements=[]):
         if not label == "k":
             raise NetlistParseError("parse_elem_inductor_coupling(): unknown parameter " + label)
         Kvalue = convert_units(value)
+
+    if not -1 <= Kvalue <= 1:
+        raise NetlistParseError("Inductor coupling coefficient must lie in [-1, 1].")
 
     L1elem, L2elem = None, None
 
