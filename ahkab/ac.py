@@ -156,9 +156,9 @@ def ac_analysis(circ, start, points, stop, sweep_type=None,
     start : float
         The start frequency for the AC analysis, in Hz.
 
-    points : float,
-        The number of points to be used to discretize the
-        ``[start, stop]`` interval.
+    points : int
+        Positive sample count for the ``[start, stop]`` interval.
+        One sample requires equal start and stop frequencies.
 
     stop : float
         The stop frequency, in Hz.
@@ -199,19 +199,32 @@ def ac_analysis(circ, start, points, stop, sweep_type=None,
     if outfile == 'stdout':
         verbose = 0
 
-    # check step/start/stop parameters
-    if start == 0:
-        raise ValueError("AC analysis has start frequency = 0")
+    if not (np.isfinite(start) and np.isfinite(stop)) or start <= 0 or stop <= 0:
+        raise ValueError("AC analysis requires finite positive frequencies")
     if start > stop:
         raise ValueError("AC analysis has start > stop")
-    if points < 2 and not start == stop:
-        raise ValueError("AC analysis has number of points < 2 & start != stop")
-    if sweep_type.upper() == options.ac_log_step or sweep_type is None:
-        omega_iter = utilities.log_axis_iterator(2*np.pi*start, 2*np.pi*stop, points)
-    elif sweep_type.upper() == options.ac_lin_step:
-        omega_iter = utilities.lin_axis_iterator(2*np.pi*start, 2*np.pi*stop, points)
-    else:
+    try:
+        count = int(points)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("AC analysis requires a positive integer number of points")
+    if points != count or count < 1:
+        raise ValueError("AC analysis requires a positive integer number of points")
+    if count == 1 and start != stop:
+        raise ValueError("One AC point requires equal start and stop frequencies")
+    points = count
+
+    sweep_type = options.ac_log_step if sweep_type is None else sweep_type.upper()
+    if sweep_type not in (options.ac_log_step, options.ac_lin_step):
         raise ValueError("Unknown sweep type %s" % sweep_type)
+    omega_start, omega_stop = 2 * np.pi * start, 2 * np.pi * stop
+    if not (np.isfinite(omega_start) and np.isfinite(omega_stop)):
+        raise ValueError("AC analysis frequency exceeds the supported angular range")
+    if points == 1:
+        omega_iter = (omega_start,)
+    elif sweep_type == options.ac_log_step:
+        omega_iter = utilities.log_axis_iterator(omega_start, omega_stop, points)
+    else:
+        omega_iter = utilities.lin_axis_iterator(omega_start, omega_stop, points)
 
     tmpstr = "Vea =", options.vea, "Ver =", options.ver, "Iea =", options.iea, "Ier =", \
         options.ier, "max_ac_nr_iter =", options.ac_max_nr_iter
