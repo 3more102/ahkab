@@ -31,8 +31,12 @@ import numpy as np
 import numpy.fft as fft
 
 from scipy.interpolate import InterpolatedUnivariateSpline
-from scipy.signal import (bartlett, hann, hamming, blackman,
-                          blackmanharris, gaussian, kaiser)
+try:
+    from scipy.signal.windows import (bartlett, hann, hamming, blackman,
+                                      blackmanharris, gaussian, kaiser)
+except ImportError:  # scipy < 1.1
+    from scipy.signal import (bartlett, hann, hamming, blackman,
+                              blackmanharris, gaussian, kaiser)
 
 from . import options
 from . import py3compat
@@ -53,7 +57,7 @@ specs = {'fft':{'tokens':({
                           'pos':None,
                           'type':float,
                           'needed':False,
-                          'dest':'stop',
+                          'dest':'start',
                           'default':None
                          },
                          {
@@ -61,7 +65,7 @@ specs = {'fft':{'tokens':({
                           'pos':None,
                           'type':float,
                           'needed':False,
-                          'dest':'start',
+                          'dest':'stop',
                           'default':None
                          },
                          {
@@ -86,7 +90,7 @@ specs = {'fft':{'tokens':({
                           'type':float,
                           'needed':False,
                           'dest':'np',
-                          'default':0
+                          'default':1024
                          },
                          {
                           'label':'format',
@@ -192,21 +196,18 @@ def fourier(label, tran_results, fund):
         else:
             data = tran_results[label[0]] - tran_results[label[1]]
             label = '%s - %s' % (label[0], label[1])
-    ps = []
-    for i in range(1, 10, 2):
-        ps += [(tran_results.tstop - tran_results.tstart) // (i/fund)]
-    ps = [i for i in ps if i > 0]
-    nperiods = ps[int(np.ceil(len(ps)-1))]
-    # setup start & stop accordingly
-    start = tran_results.tstop - nperiods/fund
+    if not np.isfinite(fund) or fund <= 0:
+        raise ValueError("fourier(): fundamental must be positive and finite")
+    periods = (tran_results.tstop - tran_results.tstart) * fund
+    if periods < 1:
+        raise ValueError("fourier(): interval must contain one full period")
+    nperiods = max(1, int(periods / 2))
     stop = tran_results.tstop
-    # 10 points, remember?
-    sampling = 1./(2*10*fund)
-    t = np.linspace(start, stop, (stop-start)//sampling, endpoint=False)
+    start = stop - nperiods / fund
+    t = np.linspace(start, stop, 20 * nperiods, endpoint=False)
     idata = InterpolatedUnivariateSpline(tran_results.get_x(), data, k=2)
-    f = fft.fftfreq(len(t), sampling)[::nperiods]
-    F = fft.rfft(idata(t))[:-1:nperiods]
-    f = f[:len(f)/2]
+    f = fund * np.arange(10)
+    F = fft.rfft(idata(t))[0:10*nperiods:nperiods]
     THD = np.sqrt(sum(abs(F[2:])**2))/abs(F[1])
     return f, F, THD
 
@@ -285,8 +286,10 @@ def spicefft(label, tran_results, freq=None, **args):
     fmin : float, optional
         Suppress all data below this frequency, expressed in Hz. The suppressed
         data is neither returned nor used to compute the THD (if it is computed
-        at all). The DC component is always preserved. Defaults to: return and
-        use all data.
+        at all). The DC component is always preserved. With a fundamental, filters
+        select the distortion harmonics; the fundamental remains the THD
+        denominator even if it is outside the displayed frequency range.
+        Defaults to: return and use all data.
     fmax : float, optional
         The dual to ``fmin``, discard data above ``fmax`` and also do not use it
         if computing the THD. Defaults to infinity.
@@ -336,29 +339,24 @@ def spicefft(label, tran_results, freq=None, **args):
         else:
             data = tran_results[label[0]] - tran_results[label[1]]
             label = '%s - %s' % (label[0], label[1])
-    if 'start' not in args and 'from' not in args:
+    start = args.get('start')
+    if start is None:
+        start = args.get('from')
+    if start is None:
         start = tran_results.tstart
-    elif 'start' in args and args['start'] is not None:
-        start = args['start']
-    elif args['from'] is not None:
-        start = args['from']
-    else:
-        start = tran_results.tstart
-
-    if 'stop' not in args and 'to' not in args:
+    stop = args.get('stop')
+    if stop is None:
+        stop = args.get('to')
+    if stop is None:
         stop = tran_results.tstop
-    elif 'stop' in args and args['stop'] is not None:
-        stop = args['stop']
-    elif args['to'] is not None:
-        stop = args['to']
-    else:
-        stop = tran_results.tstop
+    duration = stop - start
+    if not np.isfinite(duration) or duration <= 0:
+        raise ValueError("fft(): expected finite bounds with stop > start")
 
-    if 'np' not in args:
-        np2 = 1024
-    else:
-        # round to the nearest power of two
-        np2 = 2 if args['np'] < 2 else 2**int(np.log2(args['np'] - 1) + 1)
+    points = args.get('np', 1024)
+    if not np.isfinite(points) or points < 2 or int(points) != points:
+        raise ValueError("fft(): np must be an integer >= 2")
+    np2 = 1 << (int(points) - 1).bit_length()
 
     if 'window' in args:
         window_type = args['window'].upper()
@@ -382,17 +380,25 @@ def spicefft(label, tran_results, freq=None, **args):
     fmin = args['fmin'] if 'fmin' in args else None
     fmax = args['fmax'] if 'fmax' in args else None
 
-    if freq:
-        nperiods = int((stop-start)*freq)
-        # adjust start so we have an integer number
-        # of periods
-        start = stop - nperiods/freq
-        sampling = 1./(2*freq*nperiods)
-        t = np.linspace(start, stop, ((stop-start)//sampling + 1),
-                        endpoint=False)
-    else:
-        sampling = (stop-start)/np2
-        t = np.linspace(start, stop, np2, endpoint=False)
+    if freq is not None:
+        if not np.isfinite(freq) or freq <= 0:
+            raise ValueError("fft(): fundamental must be positive and finite")
+        periods = duration * freq
+        # Tolerate roundoff at an exact integer period boundary.
+        nearest = round(periods)
+        if abs(nearest - periods) <= 8 * np.finfo(float).eps * periods:
+            periods = nearest
+        nperiods = int(periods)
+        if nperiods < 1:
+            raise ValueError("fft(): interval must contain one full period")
+        duration = nperiods / freq
+        start = stop - duration
+        # Make every requested harmonic coincide with a DFT bin. Keep
+        # an even number of samples per period and exclude the Nyquist bin.
+        samples_per_period = max(20, 2 * ((np2 + 2*nperiods - 1) //
+                                          (2*nperiods)))
+        np2 = samples_per_period * nperiods
+    t = np.linspace(start, stop, np2, endpoint=False)
     idata = InterpolatedUnivariateSpline(tran_results.get_x(),
                                          data, k=2)
     window = {options.RECT_WINDOW: lambda x: 1.,
@@ -403,28 +409,22 @@ def spicefft(label, tran_results, freq=None, **args):
               options.HARRIS_WINDOW: blackmanharris,
               options.GAUSS_WINDOW: lambda x: gaussian(x, std=alpha),
               options.KAISER_WINDOW: lambda x: kaiser(x, beta=alpha)}
-    f = fft.fftfreq(len(t), sampling)
-    f = f[:len(f)/2]
     F = fft.rfft(idata(t)*window[window_type](len(t)))[:-1]
-    if freq:
-        # downsample
-        f = f[::nperiods]
+    f = np.arange(len(F)) / duration
+    if freq is not None:
         F = F[::nperiods]
+        f = freq * np.arange(len(F))
+        carrier = abs(F[1])
+    keep = np.ones(len(f), dtype=bool)
     if fmin is not None and fmin > 0:
-        if fmin > f.max():
-            raise ValueError("fmin=%g Hz but max(f)=%g Hz" % (fmin, f.max()))
-        # keep the DC
-        F = np.concatenate((np.atleast_1d(F[0]), F[f >= fmin]))
-        f = np.concatenate((np.atleast_1d(f[0]), f[f >= fmin]))
+        keep &= f >= fmin
     if fmax is not None:
-        if fmax < f[1:].min():
-            raise ValueError("fmax=%g Hz but min(f)=%g Hz" %
-                             (fmax, f[1:].min()))
-        F = F[f <= fmax]
-        f = f[f <= fmax]
-    if freq:
-        THD = np.sqrt(sum(abs(F[2:])**2))/abs(F[1])
+        keep &= f <= fmax
+    if (fmin is not None or fmax is not None) and not keep[1:].any():
+        raise ValueError("fft(): no non-DC components in requested bounds")
+    keep[0] = True
+    if freq is not None:
+        THD = np.linalg.norm(F[2:][keep[2:]]) / carrier if carrier else np.nan
     else:
         THD = None
-    return f, F, THD
-
+    return f[keep], F[keep], THD
