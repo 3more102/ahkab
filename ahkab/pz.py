@@ -129,8 +129,8 @@ def calculate_poles(mc, MNA=None, x0=None, outfile=None, verbose=0):
     pz_sol : pz_solution instance
         The PZ solution, with no zeros.
     """
-    return calculate_singularities(mc, input_source=None, output_port=None, 
-                                   MNA=None, shift=0)[0]
+    return calculate_singularities(mc, MNA=MNA, x0=x0,
+                                   outfile=outfile, verbose=verbose)
 
 def calculate_singularities(mc, input_source=None, output_port=None, MNA=None,
                             x0=None, shift=0, outfile=None, verbose=0):
