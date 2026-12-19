@@ -51,6 +51,7 @@ from __future__ import (unicode_literals, absolute_import,
                         division, print_function)
 
 import io
+from itertools import chain, islice
 import sys
 import copy
 import os
@@ -197,17 +198,21 @@ def get_headers(filename):
 
     """
 
-    fp = _get_fp(filename, 'r')
-    headers = None
-    line = ""
-    while line == "":
-        line = fp.readline()
-        line = line.strip()
-        if line[0] == '#':
-            line = line[1:]
-    headers = line.split(SEPARATOR)
-    return headers
+    with _get_fp(filename, 'r') as fp:
+        return _read_headers(fp)
 
+
+def _read_headers(fp):
+    """Read and consume the first nonblank line of an open results stream."""
+    for line in fp:
+        line = line.strip()
+        if line:
+            if line.startswith('#'):
+                line = line[1:]
+            if line.strip():
+                return line.split(SEPARATOR)
+            break
+    raise ValueError("CSV results contain no header")
 
 def load_csv(filename, load_headers=None, nsamples=None, skip=0, verbose=3):
     """Reads data in CVS format from filename.
@@ -244,11 +249,11 @@ def load_csv(filename, load_headers=None, nsamples=None, skip=0, verbose=3):
         the names of the signals read from file,
 
     pos : int
-        position of the last sample read +1, referred to the
-        sample #0 in the file.
+        Sample index for the next call: ``skip`` plus the number of samples
+        returned.
 
     EOF : bool
-        A flag set to true is all the data in the file were read.
+        True if no data samples remain after this page.
 
     """
 
@@ -256,20 +261,26 @@ def load_csv(filename, load_headers=None, nsamples=None, skip=0, verbose=3):
         print("Can't load data from stdout.")
         return None, None, None, None
 
-    headers = get_headers(filename)
-    his = get_headers_index(headers, load_headers, verbose=verbose)
-    if load_headers and len(his) != len(load_headers):
-        raise ValueError("Specified header not found")
+    with _get_fp(filename) as fp:
+        headers = _read_headers(fp)
+        his = get_headers_index(headers, load_headers, verbose=verbose)
+        if load_headers and len(his) != len(load_headers):
+            raise ValueError("Specified header not found")
 
-    fp = _get_fp(filename)
-    data = np.loadtxt(fp, delimiter=SEPARATOR, usecols=his, unpack=True, skiprows=skip, ndmin=2)
-    _close_fp(fp, filename)
+        # Use the same notion of a data row as loadtxt: blank lines and
+        # comments are not samples. Skip samples, not physical lines.
+        rows = (line for line in fp if line.split('#', 1)[0].strip())
+        rows = islice(rows, skip, None)
+        page = islice(rows, nsamples)
+        first = next(page, None)
+        if first is None:
+            data = np.empty((len(his), 0))
+        else:
+            data = np.loadtxt(chain((first,), page), delimiter=SEPARATOR,
+                              usecols=his, unpack=True, ndmin=2)
+        # One unparsed lookahead detects both exact and partial final pages.
+        eof = next(rows, None) is None
 
-    # prepare return values
-    EOF = (nsamples is None) or (nsamples == data.shape[1])
-    if nsamples is not None:
-        data = data[:, :min(nsamples, data.shape[1])]
     pos = skip + data.shape[1]
     headers = list(map(headers.__getitem__, his))
-
-    return data, headers, pos, EOF
+    return data, headers, pos, eof
