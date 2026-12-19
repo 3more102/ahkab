@@ -539,15 +539,10 @@ def dc_analysis(circ, start, stop, step, source, sweep_type='LINEAR', guess=True
     if not source_elem:
         raise ValueError(".DC: source %s was not found." % source)
 
-    if isinstance(source_elem, components.sources.VSource):
-        initial_value = source_elem.dc_value
-    else:
-        initial_value = source_elem.dc_value
-
-    # If the initial value is set to None, op_analysis will attempt a smart guess (if guess),
-    # Then for each iteration, the last result is used as x0, since op_analysis will not
-    # attempt to guess the op if x0 is not None.
+    initial_value = source_elem.dc_value
+    # Reuse the last successful operating point as the next initial guess.
     x = x0
+    solved = False
 
     sol = results.dc_solution(
         circ, start, stop, sweepvar=sweep_label, stype=sweep_type, outfile=outfile)
@@ -556,42 +551,29 @@ def dc_analysis(circ, start, stop, step, source, sweep_type='LINEAR', guess=True
     tick = ticker.ticker(1)
     tick.display(verbose > 2)
 
-    # sweep setup
-
-    # tarocca il generatore di tensione, avvia DC silenziosa, ritarocca etc
-    index = 0
-    for sweep_value in dc_iter:
-        index = index + 1
-        if isinstance(source_elem, components.sources.VSource):
+    try:
+        for sweep_value in dc_iter:
             source_elem.dc_value = sweep_value
-        else:
-            source_elem.dc_value = sweep_value
-        # silently calculate the op
-        x = op_analysis(circ, x0=x, guess=guess, verbose=0)
-        if x is None:
-            tick.hide(verbose > 2)
-            if not options.dc_sweep_skip_allowed:
-                print("Could't solve the circuit for sweep value:", start + index * step)
-                solved = False
-                break
-            else:
-                print("Skipping sweep value:", start + index * step)
+            sample = op_analysis(circ, x0=x, guess=guess, verbose=0)
+            if sample is None:
+                tick.hide(verbose > 2)
+                if not options.dc_sweep_skip_allowed:
+                    print("Could not solve the circuit for sweep value:", sweep_value)
+                    return None
+                print("Skipping sweep value:", sweep_value)
+                tick.display(verbose > 2)
                 continue
-        solved = True
-        sol.add_op(sweep_value, x)
 
-        tick.step()
+            sol.add_op(sweep_value, sample)
+            x = sample
+            solved = True
+            tick.step()
+    finally:
+        source_elem.dc_value = initial_value
+        tick.hide(verbose > 2)
 
-    tick.hide(verbose > 2)
     if solved:
         printing.print_info_line(("done", 3), verbose)
-
-    # clean up
-    if isinstance(source_elem, components.sources.VSource):
-        source_elem.dc_value = initial_value
-    else:
-        source_elem.dc_value = initial_value
-
     return sol if solved else None
 
 
