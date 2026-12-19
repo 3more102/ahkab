@@ -1164,9 +1164,9 @@ class pz_solution(solution, _mutable_data):
     circ : circuit instance
         the circuit instance of the simulated circuit.
     poles : sequence
-        the circuit zeros
+        the circuit poles in Hz
     zeros : sequence
-        the circuit poles
+        the circuit zeros in Hz
     outfile : str
         the filename of the save file.
     """
@@ -1175,29 +1175,19 @@ class pz_solution(solution, _mutable_data):
         self.sol_type = "PZ"
         self.poles = np.sort_complex(np.array(poles).reshape((-1,)))
         self.zeros = np.sort_complex(np.array(zeros).reshape((-1,)))
-        data = np.vstack((self.poles.reshape((-1, 1)),
-                          self.zeros.reshape((-1, 1))))
-        if np.prod(self.poles.shape):
-            for i in range(self.poles.shape[0]):
-                self.variables += ['p%d' % i]
-        if np.prod(self.zeros.shape):
-            for i in range(self.zeros.shape[0]):
-                self.variables += ['z%d' % i]
-            for v in self.variables:
-                self.units.update({v: "rad/s"})
-            self.csv_headers = []
-            for i in range(len(self.variables)):
-                self.csv_headers.append("Re(%s)" % self.variables[i])
-                self.csv_headers.append("Im(%s)" % self.variables[i])
+        data = np.concatenate((self.poles, self.zeros))
+        self.variables = (['p%d' % i for i in range(len(self.poles))] +
+                          ['z%d' % i for i in range(len(self.zeros))])
+        self.data = case_insensitive_dict()
+        self.csv_headers = []
+        for name, value in zip(self.variables, data):
+            self.units.update({name: "Hz"})
+            self.data.update({name: value})
+            self.csv_headers.extend(("Re(%s)" % name, "Im(%s)" % name))
 
-            # save in Re/Im form
-            sdata = data.reshape(-1).view(np.float_).reshape((-1, 1))
-            self._add_data(sdata)
-
-            # store local data too:
-            self.data = case_insensitive_dict()
-            for i in range(len(self.variables)):
-                self.data.update({self.variables[i]: data[i, 0]})
+        if data.size and outfile is not None:
+            columns = np.column_stack((data.real, data.imag)).reshape(-1, 1)
+            self._add_data(columns)
 
     def _add_data(self, data):
         """Remember to call this method with REAL data - already split in RE and IM."""
