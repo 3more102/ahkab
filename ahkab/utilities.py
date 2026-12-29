@@ -582,13 +582,13 @@ def check_step_and_points(step=None, points=None, period=None,
     if points:
         step = float(period)/(points - 1)
     else:
-        points = float(period)/step
-        if points % 1 != 0:
-            step = step + (step * (points % 1)) / int(points)
-            points = int(float(period)/step)
+        intervals = float(period)/step
+        points = max(1, int(intervals))
+        if points != intervals:
+            # Preserve the chosen interval count instead of recomputing it
+            # from a rounded step size (which may round below an integer).
+            step = float(period)/points
             printing.print_warning("adapted step is %g" % (step,))
-        else:
-            points = int(points)
         # 0 - N where xN is in reality the first point of the second period!!
         points = points + 1
 
