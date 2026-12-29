@@ -422,10 +422,10 @@ def convergence_check(x, dx, residuum, nv_minus_one, debug=False):
         residuum = np.array(residuum)
     vcheck, vresults = voltage_convergence_check(x[:nv_minus_one, 0],
                                                  dx[:nv_minus_one, 0],
-                                                 residuum[:nv_minus_one, 0])
+                                                 residuum[:nv_minus_one, 0], debug=debug)
     icheck, iresults = current_convergence_check(x[nv_minus_one:],
                                                  dx[nv_minus_one:],
-                                                 residuum[nv_minus_one:])
+                                                 residuum[nv_minus_one:], debug=debug)
     return vcheck and icheck, vresults + iresults
 
 
@@ -528,16 +528,13 @@ def custom_convergence_check(x, dx, residuum, er, ea, eresiduum, debug=False):
                   np.allclose(residuum, np.zeros(residuum.shape),
                               atol=eresiduum, rtol=0)
         else:
-            for i in range(x.shape[0]):
-                if np.abs(dx[i, 0]) < er*np.abs(x[i, 0]) + ea and \
-                   np.abs(residuum[i, 0]) < eresiduum:
-                    all_check_results.append(True)
-                else:
-                    all_check_results.append(False)
-                if not all_check_results[-1]:
-                    break
-
-            ret = not (False in all_check_results)
+            # Use the same elementwise test as the normal allclose
+            # path, including its relative reference and inclusive bounds.
+            close = np.isclose(x, x + dx, rtol=er, atol=ea)
+            residual_close = np.isclose(residuum, np.zeros(residuum.shape),
+                                        atol=eresiduum, rtol=0)
+            all_check_results = np.logical_and(close, residual_close).ravel().tolist()
+            ret = all(all_check_results)
     else:
         # We get here when there's no variable to be checked. This is because
         # there aren't variables of this type.  Eg. the circuit has no voltage
