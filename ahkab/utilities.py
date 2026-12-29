@@ -725,7 +725,7 @@ def memoize(f):
             ret = self[key] = f(*key)
             # set options.cache_len to None to disable any size limit.
             if options.cache_len is not None and len(self) > options.cache_len:
-                self.popitem() #FIFO pop
+                self.popitem(last=False) # FIFO pop (oldest insertion)
             return ret
     return memodict().__getitem__
 
