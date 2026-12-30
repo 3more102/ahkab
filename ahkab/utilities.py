@@ -129,6 +129,7 @@ def remove_row_and_col(matrix, rrow=0, rcol=0):
         return np.vstack((matrix[:rrow, :], matrix[rrow+1:, :]))
     elif rcol is not None:
         return np.hstack((matrix[:, :rcol], matrix[:, rcol+1:]))
+    return matrix
 
 
 def remove_row(matrix, rrow=0):
@@ -151,6 +152,8 @@ def remove_row(matrix, rrow=0):
     matrix : ndarray
         A reference to the modified matrix.
     """
+    if rrow is None:
+        return matrix
     return np.vstack((matrix[:rrow, :], matrix[rrow+1:, :]))
 
 
