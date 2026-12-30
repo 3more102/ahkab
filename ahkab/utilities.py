@@ -337,7 +337,10 @@ class lin_axis_iterator:
             raise ValueError('Linear iterator from %d to %d with %d points.'%
                              (min, max, points))
         if points > 1:
-            self.inc = (max - min) / (points - 1)
+            if (min < 0 < max) or (max < 0 < min):
+                self.inc = max / (points - 1) - min / (points - 1)
+            else:
+                self.inc = (max - min) / (points - 1)
         elif points == 1 and max == min:
             # sometimes, they ask for this. They expect to get back [max]
             self.inc = 0
@@ -353,12 +356,9 @@ class lin_axis_iterator:
     def __next__(self):
         """Iterator method: get the next value
         """
-        if self.index == 0:
-            pass  # return min
-        elif self.index < self.points:
-            self.current = self.current + self.inc
-        else:
+        if self.index >= self.points:
             raise StopIteration
+        self.current = self[self.index]
         ret = self.current
         self.index = self.index + 1
         return ret
@@ -366,11 +366,19 @@ class lin_axis_iterator:
     def __getitem__(self, i):
         """Iterator method: get a particular value (n. i)
         """
-        if i < self.points:
-            ret = self.min + self.inc * i
-        else:
-            ret = None
-        return ret
+        if i < 0:
+            return self.min + self.inc * i
+        if i >= self.points:
+            return None
+        if i == 0:
+            return self.min
+        if i == self.points - 1:
+            return self.max
+        fraction = i / (self.points - 1)
+        # Avoid overflowing the span if it crosses zero.
+        if (self.min < 0 < self.max) or (self.max < 0 < self.min):
+            return self.min * (1 - fraction) + self.max * fraction
+        return self.min + (self.max - self.min) * fraction
 
     def __iter__(self):
         """Required iterator method.
