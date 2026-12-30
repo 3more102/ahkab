@@ -426,8 +426,9 @@ class Circuit(list):
 
         """
 
+        model_parameters = model_parameters.copy()
         if 'name' not in model_parameters:
-            model_parameters.update({'name':model_label})
+            model_parameters['name'] = model_label
         if model_type == "ekv":
             model_iter = ekv.ekv_mos_model(**model_parameters)
             model_iter.name = model_label
