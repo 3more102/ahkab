@@ -1329,7 +1329,15 @@ class case_insensitive_dict(object):
     def update(self, adict):
         """Update the dictionary contents with the mapping in the dictionary ``adict``.
         """
-        return self._dict.update(adict)
+        # Preserve the original spelling and iteration position of each key.
+        keys = {key.upper(): key for key in self._dict}
+        if hasattr(adict, "keys"):
+            items = ((key, adict[key]) for key in adict.keys())
+        else:
+            items = adict
+        for key, value in items:
+            stored_key = keys.setdefault(key.upper(), key)
+            self._dict[stored_key] = value
 
     # iterator methods
     def __iter__(self):
