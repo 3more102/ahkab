@@ -66,12 +66,12 @@ def expand_matrix(matrix, add_a_row=False, add_a_col=False):
     """
     n_row, n_col = matrix.shape
     if add_a_col:
-        col = np.zeros((n_row, 1))
+        col = np.zeros((n_row, 1), dtype=matrix.dtype)
         matrix = np.concatenate((matrix, col), axis=1)
     if add_a_row:
         if add_a_col:
             n_col = n_col + 1
-        row = np.zeros((1, n_col))
+        row = np.zeros((1, n_col), dtype=matrix.dtype)
         matrix = np.concatenate((matrix, row), axis=0)
     return matrix
 
