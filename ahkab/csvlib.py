@@ -51,6 +51,7 @@ from __future__ import (unicode_literals, absolute_import,
                         division, print_function)
 
 import io
+import itertools
 import sys
 import copy
 import os
@@ -198,15 +199,21 @@ def get_headers(filename):
     """
 
     fp = _get_fp(filename, 'r')
-    headers = None
-    line = ""
-    while line == "":
-        line = fp.readline()
+    try:
+        return _read_headers(fp)
+    finally:
+        _close_fp(fp, filename)
+
+
+def _read_headers(fp):
+    """Read the first nonblank header line, leaving the stream at the data."""
+    for line in fp:
         line = line.strip()
-        if line[0] == '#':
-            line = line[1:]
-    headers = line.split(SEPARATOR)
-    return headers
+        if line:
+            if line.startswith('#'):
+                line = line[1:]
+            return line.split(SEPARATOR)
+    raise ValueError("CSV file has no header")
 
 
 def load_csv(filename, load_headers=None, nsamples=None, skip=0, verbose=3):
@@ -256,19 +263,37 @@ def load_csv(filename, load_headers=None, nsamples=None, skip=0, verbose=3):
         print("Can't load data from stdout.")
         return None, None, None, None
 
-    headers = get_headers(filename)
-    his = get_headers_index(headers, load_headers, verbose=verbose)
-    if load_headers and len(his) != len(load_headers):
-        raise ValueError("Specified header not found")
-
     fp = _get_fp(filename)
-    data = np.loadtxt(fp, delimiter=SEPARATOR, usecols=his, unpack=True, skiprows=skip, ndmin=2)
-    _close_fp(fp, filename)
+    try:
+        headers = _read_headers(fp)
+        his = get_headers_index(headers, load_headers, verbose=verbose)
+        if load_headers and len(his) != len(load_headers):
+            raise ValueError("Specified header not found")
+
+        # Skip actual sample rows, not the header, comments or blank lines.
+        rows = (line for line in fp if line.strip() and
+                not line.lstrip().startswith('#'))
+        rows = itertools.islice(rows, skip, None)
+        if nsamples is None:
+            selected = rows
+            EOF = True
+        else:
+            # One row of look-ahead distinguishes a full final page from a
+            # full page followed by more data, without parsing the next page.
+            selected = list(itertools.islice(rows, nsamples))
+            EOF = next(rows, None) is None
+        selected = iter(selected)
+        first = next(selected, None)
+        if first is None:
+            data = np.empty((len(his), 0))
+        else:
+            data = np.loadtxt(itertools.chain([first], selected),
+                              delimiter=SEPARATOR, usecols=his,
+                              unpack=True, ndmin=2)
+    finally:
+        _close_fp(fp, filename)
 
     # prepare return values
-    EOF = (nsamples is None) or (nsamples == data.shape[1])
-    if nsamples is not None:
-        data = data[:, :min(nsamples, data.shape[1])]
     pos = skip + data.shape[1]
     headers = list(map(headers.__getitem__, his))
 
