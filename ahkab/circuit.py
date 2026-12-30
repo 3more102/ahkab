@@ -378,7 +378,7 @@ class Circuit(list):
         chk : boolean
             The result of the check.
         """
-        all_ids = tuple(map(lambda e: e.part_id, self))
+        all_ids = tuple(e.part_id.lower() for e in self)
         return len(set(all_ids)) != len(all_ids)
 
     def get_ground_node(self):
