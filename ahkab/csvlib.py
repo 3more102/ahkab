@@ -52,7 +52,6 @@ from __future__ import (unicode_literals, absolute_import,
 
 import io
 import sys
-import copy
 import os
 import numpy as np
 
@@ -113,16 +112,17 @@ def write_headers(filename, headers):
         the signal names, ordered.
 
     """
-    fp = _get_fp(filename, mode="wb")
-    headers = copy.copy(headers)
-    if not headers[0][0] == '#':
+    headers = list(headers)
+    if not headers[0].startswith('#'):
         headers[0] = '#' + headers[0]
-    for hi in range(len(headers)):
-        fp.write(headers[hi])
-        if hi < len(headers) - 1:
-            fp.write(SEPARATOR)
-        else:
-            fp.write("\n")
+    line = SEPARATOR.join(headers) + "\n"
+    if filename in ('stdout', '-', sys.stdout):
+        sys.stdout.write(line)
+        sys.stdout.flush()
+    else:
+        with io.open(filename, mode="w", encoding=options.encoding,
+                     newline="") as fp:
+            fp.write(line)
 
 
 def _get_fp(filename, mode="r"):
