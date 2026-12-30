@@ -298,7 +298,7 @@ class Circuit(list):
         if type(int_node) is not int:
             raise TypeError('Expecting an INTERNAL node of type int, got %s.' %
                             type(int_node))
-        return self.nodes_dict[int_node].find("INT") > -1
+        return self.nodes_dict[int_node].startswith("INT")
 
     def is_nonlinear(self):
         """Check whether the circuit is non-linear or not.
