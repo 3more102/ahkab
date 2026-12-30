@@ -104,10 +104,12 @@ def remove_row_and_col(matrix, rrow=0, rcol=0):
     matrix : ndarray
         The matrix to be modified.
     rrow : int or None, optional
-        The index of the row to be removed. If set to ``None``, no row
+        The index of the row to be removed (negative indices count from
+        the end). If set to ``None``, no row
         will be removed. By default the first row is removed.
     rcol : int or None, optional
-        The index of the row to be removed. If set to ``None``, no row
+        The index of the row to be removed (negative indices count from
+        the end). If set to ``None``, no row
         will be removed. By default the first column is removed.
 
     .. note::
@@ -119,6 +121,12 @@ def remove_row_and_col(matrix, rrow=0, rcol=0):
     matrix : ndarray
         A reference to the modified matrix.
     """
+    # Normalize valid negative indices before computing the two slices.
+    # In particular, -1 + 1 would otherwise become 0, duplicating data.
+    if rrow is not None and -matrix.shape[0] <= rrow < 0:
+        rrow += matrix.shape[0]
+    if rcol is not None and -matrix.shape[1] <= rcol < 0:
+        rcol += matrix.shape[1]
     if rrow is not None and rcol is not None:
         return np.vstack((np.hstack((matrix[0:rrow, 0:rcol],
                                      matrix[0:rrow, rcol+1:])),
@@ -139,7 +147,8 @@ def remove_row(matrix, rrow=0):
     matrix : ndarray
         The matrix to be modified.
     rrow : int or None, optional
-        The index of the row to be removed. If set to ``None``, no row
+        The index of the row to be removed (negative indices count from
+        the end). If set to ``None``, no row
         will be removed. By default the first row is removed.
 
     .. note::
@@ -151,6 +160,8 @@ def remove_row(matrix, rrow=0):
     matrix : ndarray
         A reference to the modified matrix.
     """
+    if rrow is not None and -matrix.shape[0] <= rrow < 0:
+        rrow += matrix.shape[0]
     return np.vstack((matrix[:rrow, :], matrix[rrow+1:, :]))
 
 
