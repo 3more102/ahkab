@@ -923,7 +923,14 @@ class pss_solution(solution, _mutable_data):
             number of variables in the data set.
 
         """
-        time = np.array(t)
+        time = np.asarray(t)
+        x = np.asarray(x)
+        if time.ndim != 2 or time.shape[0] != 1:
+            raise ValueError("PSS time must have shape (1, N)")
+        expected = (len(self.variables) - 1, time.shape[1])
+        if x.shape != expected:
+            raise ValueError("PSS data must have shape %s, got %s" %
+                             (expected, x.shape))
         data = np.concatenate((time, x), axis=0)
         self._add_data(data)
 
