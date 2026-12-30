@@ -113,7 +113,7 @@ def write_headers(filename, headers):
         the signal names, ordered.
 
     """
-    fp = _get_fp(filename, mode="wb")
+    fp = _get_fp(filename, mode="w")
     headers = copy.copy(headers)
     if not headers[0][0] == '#':
         headers[0] = '#' + headers[0]
@@ -123,12 +123,13 @@ def write_headers(filename, headers):
             fp.write(SEPARATOR)
         else:
             fp.write("\n")
+    _close_fp(fp, filename)
 
 
 def _get_fp(filename, mode="r"):
     if filename == 'stdout' or filename == '-' or filename == sys.stdout:
         if mode == 'w' or mode == 'a' or mode == 'wb' or mode == 'ab':
-            fp = sys.stdout if not hasattr(sys.stdout, 'buffer') else sys.stdout.buffer
+            fp = sys.stdout.buffer if 'b' in mode and hasattr(sys.stdout, 'buffer') else sys.stdout
         else:
             print("(EE) Mode %s is not supported for stdout." % (mode,))
             fp = None
@@ -142,7 +143,7 @@ def _close_fp(fp, filename):
         fp.flush()
     except IOError:
         pass
-    if filename == 'stdout':
+    if filename == 'stdout' or filename == '-' or filename is sys.stdout:
         pass
     else:
         fp.close()
