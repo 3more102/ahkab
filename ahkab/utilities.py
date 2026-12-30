@@ -279,6 +279,9 @@ class log_axis_iterator:
         """
         if self.index == 0:
             ret = self.current
+        elif self.index == self.points - 1:
+            self.current = self.max
+            ret = self.current
         elif self.index < self.points:
             self.current = self.current * self.inc
             ret = self.current
@@ -292,6 +295,8 @@ class log_axis_iterator:
         """
         if i == 0:
             ret = self.min
+        elif i == self.points - 1:
+            ret = self.max
         elif i < self.points:
             ret = self.min * self.inc**i
         else:
@@ -355,6 +360,8 @@ class lin_axis_iterator:
         """
         if self.index == 0:
             pass  # return min
+        elif self.index == self.points - 1:
+            self.current = self.max
         elif self.index < self.points:
             self.current = self.current + self.inc
         else:
@@ -366,7 +373,9 @@ class lin_axis_iterator:
     def __getitem__(self, i):
         """Iterator method: get a particular value (n. i)
         """
-        if i < self.points:
+        if i == self.points - 1:
+            ret = self.max
+        elif i < self.points:
             ret = self.min + self.inc * i
         else:
             ret = None
