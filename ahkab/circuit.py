@@ -200,7 +200,7 @@ class Circuit(list):
                 int_node = int(len(self.nodes_dict)/2) + 1*(not got_ref)
             self.nodes_dict.update({int_node:name})
             self.nodes_dict.update({name:int_node})
-        else:
+        elif name != '0':
             raise ValueError('Impossible to create new node %s: node exists!'
                              % name)
         return name
