@@ -29,6 +29,7 @@ from __future__ import (unicode_literals, absolute_import,
                         division, print_function)
 
 import collections
+import math
 import os
 import os.path
 import operator
@@ -264,39 +265,57 @@ class log_axis_iterator:
     """
 
     def __init__(self, min, max, points):
-        self.inc = 10.**((np.log10(max) - np.log10(min))/(points - 1))
+        try:
+            points = operator.index(points)
+        except TypeError:
+            raise ValueError("Logarithmic sweep requires an integer point count.")
+        if points < 1 or (points == 1 and min != max):
+            raise ValueError("Logarithmic sweep requires at least two points for distinct endpoints.")
+        if not (math.isfinite(min) and math.isfinite(max) and min > 0 and max > 0):
+            raise ValueError("Logarithmic sweep endpoints must be finite and positive.")
         self.max = max
         self.min = min
         self.index = 0
         self.current = min
         self.points = points
+        self._log_min = math.log(min)
+        self._log_max = math.log(max)
+        # Retain the ratio attribute for existing callers, but do not use it
+        # to compute samples: the ratio itself may not fit in a float.
+        try:
+            self.inc = math.exp((self._log_max - self._log_min) /
+                                (points - 1)) if points > 1 else 1.0
+        except OverflowError:
+            self.inc = float("inf")
 
     def next(self):
         return self.__next__()
 
     def __next__(self):
-        """Iterator method: get the next value
-        """
-        if self.index == 0:
-            ret = self.current
-        elif self.index < self.points:
-            self.current = self.current * self.inc
-            ret = self.current
-        else:
+        """Iterator method: get the next value"""
+        if self.index >= self.points:
             raise StopIteration
-        self.index = self.index + 1
-        return ret
+        self.current = self[self.index]
+        self.index += 1
+        return self.current
 
     def __getitem__(self, i):
-        """Iterator method: get a particular value (n. i)
-        """
+        """Iterator method: get a particular value (n. i)"""
         if i == 0:
-            ret = self.min
-        elif i < self.points:
-            ret = self.min * self.inc**i
-        else:
-            ret = None
-        return ret
+            return self.min
+        if i >= self.points:
+            return None
+        if i == self.points - 1 or self.min == self.max:
+            return self.max
+        fraction = i / (self.points - 1)
+        # Interpolate logarithms instead of computing a possibly overflowing
+        # geometric ratio or accumulating rounding in successive products.
+        value = math.exp((1 - fraction) * self._log_min +
+                         fraction * self._log_max)
+        if 0 < i < self.points - 1:
+            value = min(max(value, min(self.min, self.max)),
+                        max(self.min, self.max))
+        return value
 
     def __iter__(self):
         """Required iterator method.
