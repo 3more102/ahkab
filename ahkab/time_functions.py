@@ -153,7 +153,7 @@ import math
 
 from scipy.interpolate import InterpolatedUnivariateSpline
 
-time_fun_specs = {'sin': { #VO VA FREQ TD THETA
+time_fun_specs = {'sin': { #VO VA FREQ TD THETA PHI
     'tokens': ({
                'label': 'vo',
                'pos': 0,
@@ -193,6 +193,14 @@ time_fun_specs = {'sin': { #VO VA FREQ TD THETA
                'needed': False,
                'dest': 'theta',
                'default': 0
+               },
+               {
+               'label': 'phi',
+               'pos': 5,
+               'type': float,
+               'needed': False,
+               'dest': 'phi',
+               'default': 0.
                }
                )
         },'exp': { #EXP(V1 V2 TD1 TAU1 TD2 TAU2)
@@ -501,7 +509,7 @@ class sin(object):
         different formulae.
 
     """
-    # SIN(VO VA FREQ TD THETA)
+    # SIN(VO VA FREQ TD THETA PHI)
 
     def __init__(self, vo, va, freq, td=0., theta=0., phi=0.):
         self.vo = vo
@@ -528,7 +536,7 @@ class sin(object):
             self._type.lower() + "o=" + str(self.vo) + " " + \
             self._type.lower() + "a=" + str(self.va) + \
             " freq=" + str(self.freq) + " theta=" + str(self.theta) + \
-            " td=" + str(self.td)
+            " td=" + str(self.td) + " phi=" + str(self.phi)
 
 
 class exp(object):

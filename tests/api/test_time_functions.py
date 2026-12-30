@@ -154,3 +154,32 @@ if __name__ == '__main__':
     test_exp()
     test_pulse()
     test_pwl()
+
+
+def test_sin_phase_netlist():
+    """The optional phase parameter works in named and positional syntax."""
+    from ahkab.netlist_parser import parse_time_function
+
+    for source in ('voltage', 'current'):
+        for tokens in (['1', '2', '10', '0.01', '3', '90'],
+                       ['vo=1', 'va=2', 'freq=10', 'td=0.01',
+                        'theta=3', 'phi=90']):
+            waveform = parse_time_function('sin', tokens, source)
+            assert waveform.phi == 90
+            assert np.isclose(waveform(0), 3)
+            assert np.isclose(waveform(0.01), 3)
+
+    zero = parse_time_function('sin', ['1', '2', '10'], 'voltage')
+    assert zero.phi == 0
+    assert zero(0) == 1
+
+
+def test_sin_voltage_phase_serialization():
+    """Serializing a voltage waveform does not reset its phase."""
+    from ahkab.netlist_parser import parse_time_function
+
+    waveform = time_functions.sin(1, 2, 10, td=0.01, theta=3, phi=-45)
+    parsed = parse_time_function('sin', str(waveform).split()[1:], 'voltage')
+    assert parsed.phi == waveform.phi
+    for t in np.linspace(0, 0.1, 41):
+        assert np.isclose(parsed(t), waveform(t))
